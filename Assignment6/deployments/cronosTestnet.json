@@ -1,0 +1,16 @@
+{
+  "network": "cronosTestnet",
+  "deployer": "0x71f39e36951d4E28531E5b218c8ebf20Bd8B2801",
+  "implementationV1": "0x6C629D26c06E69885254C527Ad1c9ad3d6a80Bc1",
+  "proxy": "0xaFF406f2ad0D014ff60981A5bA79F09Bb752513b",
+  "txs": {
+    "deployV1": "0xc2f404852b29eefed04c726794fc604dcbb4281cbca2be20ebba42a4b917ad07",
+    "deployProxy": "0x784a2b5cd7e4b09a3ae3b54919c1b6c7d78de67d648ca56c3dedd5bfb15da13a",
+    "mintV1": "0xcceeae4d3b6c808082862514a9a80735156f6daa0800a5c49a4370412854ec58",
+    "transferV1": "0x07435f9d45a6ec7b35bcd2babed00329c674a1bced98b019b1f1b72ec8b2fc40",
+    "deployV2": "0x4f568a5f69e9fa017fe6383ae406f14ade5302f2f114d81d0a411d4c556dd6e1",
+    "upgrade": "0xc76fd743d534e69f04eb0ccb98b8ec1004dd61882ae467c1ba83ff113a4aa4bc"
+  },
+  "recipient": "0xB90919949f72DE7F620BEea839D3E65ddD356e1A",
+  "implementationV2": "0x0789e05426461eB2603Da61391Ea558153cd8d00"
+}
