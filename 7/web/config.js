@@ -1,0 +1,6 @@
+window.MULTISIG_CONFIG = {
+  "chainId": 338,
+  "wallet": "0x5A1847A4185E7d854086BD933f37c6B62a8E93A3",
+  "token": "0xaFF406f2ad0D014ff60981A5bA79F09Bb752513b",
+  "fromBlock": 131808840
+};

@@ -1,0 +1,603 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Corporate MultiSig Treasury — Cronos Testnet</title>
+<script src="https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js"></script>
+<script src="config.js"></script>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #fff; --ink: #1b1f24; --muted: #6b7280; --line: #e5e7eb;
+    --accent: #2f5bea; --ok: #15803d; --warn: #b45309; --bad: #b91c1c;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-size: 14px; }
+  header { background: var(--ink); color: #fff; padding: 14px 24px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+  header h1 { font-size: 17px; margin: 0; font-weight: 600; }
+  header .sp { flex: 1; }
+  header .who { font-family: ui-monospace, Menlo, monospace; font-size: 12px; opacity: .85; }
+  main { max-width: 1100px; margin: 0 auto; padding: 20px; display: grid; gap: 16px; grid-template-columns: 1fr 1fr; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }
+  .wide { grid-column: 1 / -1; }
+  h2 { font-size: 14px; margin: 0 0 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  .mono { font-family: ui-monospace, Menlo, monospace; font-size: 12px; word-break: break-all; }
+  .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .kpi b { display: block; font-size: 22px; font-variant-numeric: tabular-nums; }
+  .kpi span { color: var(--muted); font-size: 12px; }
+  ul.owners { list-style: none; margin: 0; padding: 0; }
+  ul.owners li { padding: 6px 0; border-bottom: 1px solid var(--line); display: flex; gap: 8px; align-items: center; }
+  ul.owners li:last-child { border: 0; }
+  .tag { font-size: 11px; padding: 1px 7px; border-radius: 99px; background: #eef2ff; color: var(--accent); white-space: nowrap; }
+  .tag.ok { background: #dcfce7; color: var(--ok); }
+  .tag.warn { background: #fef3c7; color: var(--warn); }
+  .tag.bad { background: #fee2e2; color: var(--bad); }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 8px 0 3px; }
+  input, select, textarea { width: 100%; padding: 8px 9px; border: 1px solid var(--line); border-radius: 7px; font: inherit; background: #fff; }
+  textarea { font-family: ui-monospace, Menlo, monospace; font-size: 12px; min-height: 54px; }
+  button { font: inherit; padding: 7px 13px; border-radius: 7px; border: 1px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer; }
+  button.ghost { background: #fff; color: var(--accent); }
+  button.danger { border-color: var(--bad); background: #fff; color: var(--bad); }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  .row { display: flex; gap: 8px; align-items: end; }
+  .row > * { flex: 1; }
+  .row > button { flex: 0 0 auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 9px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 12px; color: var(--muted); font-weight: 500; }
+  td .actions { display: flex; gap: 6px; flex-wrap: wrap; }
+  .tag.bad { background: #fee2e2; color: var(--bad); }
+  .err { color: var(--bad); }
+  .bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin-top: 4px; width: 110px; }
+  .bar i { display: block; height: 100%; background: var(--accent); }
+  #log { max-height: 220px; overflow: auto; font-family: ui-monospace, Menlo, monospace; font-size: 12px; margin: 0; white-space: pre-wrap; }
+  #log .err { color: var(--bad); }
+  #log a { color: var(--accent); }
+  a { color: var(--accent); }
+  .muted { color: var(--muted); }
+  @media (max-width: 800px) { main { grid-template-columns: 1fr; } .kpis { grid-template-columns: 1fr 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Corporate MultiSig Treasury</h1>
+  <span class="tag" id="netTag">not connected</span>
+  <span class="sp"></span>
+  <span class="who" id="who"></span>
+  <button id="connectBtn">Connect MetaMask</button>
+</header>
+
+<main>
+  <section class="card wide">
+    <div class="row">
+      <div><label for="walletAddr">Multi-sig wallet address</label><input id="walletAddr" class="mono" placeholder="0x…" /></div>
+      <div><label for="tokenAddr">ERC-20 token shown in balances (optional)</label><input id="tokenAddr" class="mono" placeholder="0x…" /></div>
+      <button class="ghost" id="loadBtn">Load</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Treasury</h2>
+    <div class="kpis">
+      <div class="kpi"><b id="balNative">–</b><span>TCRO balance</span></div>
+      <div class="kpi"><b id="balToken">–</b><span id="tokenSym">token balance</span></div>
+      <div class="kpi"><b id="policy">–</b><span>large-payment limit</span></div>
+    </div>
+    <p class="muted mono" style="margin:12px 0 0" id="logicInfo"></p>
+    <p class="muted" style="margin:8px 0 0">Company policy (four-eyes): every payment needs 2 signatures incl. at least one employee. Payments above the limit, token payouts and team changes also need a manager.</p>
+  </section>
+
+  <section class="card">
+    <h2>Team &amp; roles</h2>
+    <ul class="owners" id="owners"><li class="muted">Load a wallet to see owners.</li></ul>
+  </section>
+
+  <section class="card">
+    <h2>New proposal</h2>
+    <label for="kind">What should the wallet do?</label>
+    <select id="kind">
+      <option value="native">Pay TCRO</option>
+      <option value="erc20">Pay ERC-20 tokens</option>
+      <option value="addOwner">Add a team member</option>
+      <option value="removeOwner">Remove a team member</option>
+      <option value="setLargePaymentLimit">Change large-payment limit</option>
+      <option value="fiat">Release a bank (fiat) payment</option>
+      <option value="upgrade">Upgrade contract logic (UUPS)</option>
+      <option value="custom">Custom contract call (advanced)</option>
+    </select>
+    <div id="fields"></div>
+    <div style="margin-top:12px"><button id="submitBtn">Submit proposal</button></div>
+    <p class="muted" style="margin:8px 0 0" id="submitHint">Your own signature is counted automatically when you submit.</p>
+  </section>
+
+  <section class="card">
+    <h2>Activity</h2>
+    <pre id="log"></pre>
+  </section>
+
+  <section class="card wide">
+    <h2>Proposals</h2>
+    <table>
+      <thead><tr><th>#</th><th>Action</th><th>Approvals</th><th>Status</th><th></th></tr></thead>
+      <tbody id="txs"><tr><td colspan="5" class="muted">No wallet loaded.</td></tr></tbody>
+    </table>
+  </section>
+
+  <section class="card wide" id="audit">
+    <h2>Audit &amp; verification</h2>
+    <p class="muted" style="margin-top:0">For auditors: no wallet or signature needed. Drop any file (invoice, payment order, screening report) —
+      its SHA-256 is computed in your browser and compared with the hashes recorded on-chain. The same value is printed by
+      <span class="mono">shasum -a 256 &lt;file&gt;</span>.</p>
+    <div class="row">
+      <div><label for="verifyFile">Verify a document</label><input type="file" id="verifyFile" /></div>
+    </div>
+    <div id="verifyResult" style="margin-top:10px"></div>
+    <h2 style="margin-top:18px">Audit trail <span id="trailFor" class="muted"></span></h2>
+    <table><thead><tr><th>Time (block)</th><th>Step</th><th>By</th><th>Transaction</th></tr></thead>
+      <tbody id="trail"><tr><td colspan="4" class="muted">Click “Audit trail” on a proposal.</td></tr></tbody></table>
+  </section>
+  <section class="card wide" id="proof">
+    <h2>Proof of control: is every signer a different person?</h2>
+    <p class="muted" style="margin-top:0">The contract only knows keys. To link a key to a person, each member signs a statement with
+      their own wallet (no transaction, no fee). HR keeps the file (and may sign it with Smart-ID / Mobile-ID); an auditor can verify it
+      here at any time, or ask a member to sign a fresh challenge in front of them.</p>
+    <div class="row" style="align-items:start">
+      <div>
+        <label>1. Member: sign an ownership statement</label>
+        <input id="pcName" placeholder="Your full name, e.g. Anna Petrova" />
+        <input id="pcJob" placeholder="Your position, e.g. Accountant" style="margin-top:6px" />
+        <input id="pcChallenge" class="mono" placeholder="Auditor's challenge code (optional)" style="margin-top:6px" />
+        <div style="margin-top:8px"><button id="pcSign">Sign statement in MetaMask</button>
+          <button class="ghost" id="pcNewChallenge">Auditor: new challenge</button></div>
+      </div>
+      <div>
+        <label>2. Auditor: verify a statement (paste or drop the .json file)</label>
+        <textarea id="pcInput" placeholder='{"message": "...", "signature": "0x..."}' style="min-height:110px"></textarea>
+        <input type="file" id="pcFile" accept=".json" style="margin-top:6px" />
+        <div style="margin-top:8px"><button class="ghost" id="pcVerify">Verify</button></div>
+      </div>
+    </div>
+    <div id="pcResult" style="margin-top:10px"></div>
+  </section>
+  <input type="file" id="attachFile" style="display:none" />
+</main>
+
+<script>
+const ABI = [
+  "function getOwners() view returns (address[])",
+  "function roleOf(address) view returns (uint8)",
+  "function largePaymentLimit() view returns (uint256)",
+  "function isOwner(address) view returns (bool)",
+  "function getApprovalStatus(uint256) view returns (tuple(uint256 total, uint256 employees, uint256 managers, bool managerRequired, bool complianceOk, bool ready))",
+  "function isConfirmed(uint256,address) view returns (bool)",
+  "function getTransactionCount() view returns (uint256)",
+  "function getTransaction(uint256) view returns (address to, uint256 value, bytes data, bool executed, address proposer, uint256 numConfirmations)",
+  "function getConfirmations(uint256) view returns (address[])",
+  "function submitTransaction(address to, uint256 value, bytes data) returns (uint256)",
+  "function confirmTransaction(uint256)",
+  "function revokeConfirmation(uint256)",
+  "function executeTransaction(uint256)",
+  "function addOwner(address account, uint8 role)",
+  "function removeOwner(address account)",
+  "function setLargePaymentLimit(uint256 limit)",
+  "function releaseFiatPayment(bytes32 orderHash)",
+  "function upgradeToAndCall(address newImplementation, bytes data)",
+  "function version() view returns (string)",
+  "error InvalidInitialization()", "error ERC1967InvalidImplementation(address implementation)", "error UUPSUnauthorizedCallContext()",
+  "function attachDocument(uint256 txId, bytes32 sha256Hash, string docType)",
+  "function getDocuments(uint256) view returns (tuple(bytes32 sha256Hash, string docType, address addedBy, uint64 addedAt)[])",
+  "function getComplianceCheck(uint256) view returns (tuple(uint8 status, bytes32 reportHash, address checkedBy, uint64 checkedAt))",
+  "function complianceCount() view returns (uint256)",
+  "event SubmitTransaction(address indexed owner, uint256 indexed txId, address indexed to, uint256 value, bytes data)",
+  "event ConfirmTransaction(address indexed owner, uint256 indexed txId)",
+  "event RevokeConfirmation(address indexed owner, uint256 indexed txId)",
+  "event ExecuteTransaction(address indexed owner, uint256 indexed txId)",
+  "event DocumentAttached(uint256 indexed txId, bytes32 indexed sha256Hash, string docType, address indexed addedBy)",
+  "event ComplianceChecked(uint256 indexed txId, uint8 status, bytes32 reportHash, address indexed checkedBy)",
+  "event FiatPaymentReleased(bytes32 indexed orderHash)",
+  "error InvalidHash()", "error NotCompliance(address caller)", "error ComplianceCheckRequired(uint256 txId, uint8 status)",
+  "error InvalidMember(address account)", "error InvalidRole()", "error DuplicateMember(address account)",
+  "error PolicyViolation(string reason)", "error InvalidTarget()",
+  "error EmployeeApprovalRequired(uint256 txId)", "error ManagerApprovalRequired(uint256 txId)", "error NotOwner(address caller)", "error NotWallet(address caller)",
+  "error TxDoesNotExist(uint256 txId)", "error TxAlreadyExecuted(uint256 txId)", "error TxAlreadyConfirmed(uint256 txId, address owner)",
+  "error TxNotConfirmed(uint256 txId, address owner)", "error NotEnoughConfirmations(uint256 txId, uint256 have, uint256 need)",
+  "error ExecutionFailed(uint256 txId, bytes reason)", "error Reentrancy()",
+];
+const ERC20 = [
+  "function balanceOf(address) view returns (uint256)", "function symbol() view returns (string)",
+  "function decimals() view returns (uint8)", "function transfer(address,uint256) returns (bool)",
+];
+const CRONOS_TESTNET = {
+  chainId: "0x152", chainName: "Cronos Testnet", rpcUrls: ["https://evm-t3.cronos.org"],
+  nativeCurrency: { name: "Test CRO", symbol: "TCRO", decimals: 18 },
+  blockExplorerUrls: ["https://explorer.cronos.org/testnet"],
+};
+const cfg = window.MULTISIG_CONFIG || {};
+const params = new URLSearchParams(location.search);
+const $ = (id) => document.getElementById(id);
+const short = (a) => a ? a.slice(0, 6) + "…" + a.slice(-4) : "";
+const iface = new ethers.Interface(ABI);
+const erc20If = new ethers.Interface(ERC20);
+
+let provider, signer, me, chainId, wallet, owners = [], roles = {}, limit = 0n, tokenMeta = {};
+const ROLE = ["—", "Employee", "Manager", "Compliance"];
+const CHECK = ["not checked", "passed", "failed"];
+let txCache = []; // [{t, who, st, ck, docs}] for the audit tools
+
+function explorer(kind, v) {
+  if (Number(chainId) === 338) return `<a target="_blank" href="https://explorer.cronos.org/testnet/${kind}/${v}">${short(v)}</a>`;
+  return short(v);
+}
+function log(msg, cls) {
+  const line = document.createElement("div");
+  if (cls) line.className = cls;
+  line.innerHTML = `[${new Date().toLocaleTimeString()}] ${msg}`;
+  $("log").prepend(line);
+}
+function decodeError(e) {
+  const data = e?.data ?? e?.info?.error?.data ?? e?.error?.data;
+  if (typeof data === "string" && data.length >= 10) {
+    try { const p = iface.parseError(data); return `${p.name}(${p.args.join(", ")})`; } catch {}
+  }
+  return e?.shortMessage || e?.reason || e?.message || String(e);
+}
+
+// ---------- connection
+async function readProvider() {
+  if (window.ethereum) return new ethers.BrowserProvider(window.ethereum);
+  const rpc = params.get("rpc") || (cfg.chainId === 31337 ? "http://127.0.0.1:8545" : CRONOS_TESTNET.rpcUrls[0]);
+  return new ethers.JsonRpcProvider(rpc);
+}
+async function connect() {
+  if (!window.ethereum) { log("MetaMask not found — read-only mode.", "err"); return; }
+  try {
+    await window.ethereum.request({ method: "eth_requestAccounts" });
+    const want = cfg.chainId && cfg.chainId !== 338 ? null : CRONOS_TESTNET;
+    const cur = await window.ethereum.request({ method: "eth_chainId" });
+    if (want && cur !== want.chainId) {
+      try { await window.ethereum.request({ method: "wallet_switchEthereumChain", params: [{ chainId: want.chainId }] }); }
+      catch (err) {
+        if (err.code === 4902) await window.ethereum.request({ method: "wallet_addEthereumChain", params: [want] });
+        else throw err;
+      }
+    }
+    provider = new ethers.BrowserProvider(window.ethereum);
+    signer = await provider.getSigner();
+    me = await signer.getAddress();
+    await refresh();
+  } catch (e) { log("Connect failed: " + decodeError(e), "err"); }
+}
+async function showNetwork() {
+  chainId = (await provider.getNetwork()).chainId;
+  $("netTag").textContent = Number(chainId) === 338 ? "Cronos Testnet" : `chain ${chainId}`;
+  $("netTag").className = "tag " + (Number(chainId) === 338 || Number(chainId) === 31337 ? "ok" : "warn");
+  $("who").innerHTML = me ? `${short(me)} ${owners.includes(me) ? '<span class="tag ok">owner</span>' : '<span class="tag warn">not an owner</span>'}` : "read-only";
+  $("connectBtn").textContent = me ? "Switch account" : "Connect MetaMask";
+}
+
+// ---------- reading
+async function refresh() {
+  provider ||= await readProvider();
+  const addr = $("walletAddr").value.trim();
+  if (!ethers.isAddress(addr)) { await showNetwork(); return; }
+  localStorage.setItem("msw.wallet", addr);
+  localStorage.setItem("msw.token", $("tokenAddr").value.trim());
+  wallet = new ethers.Contract(addr, ABI, signer || provider);
+  try {
+    [owners, limit] = await Promise.all([wallet.getOwners(), wallet.largePaymentLimit()]);
+  } catch (e) { log("Not a MultiSigWallet at this address on this network: " + decodeError(e), "err"); return; }
+  owners = owners.map(ethers.getAddress);
+  roles = {};
+  for (const o of owners) roles[o] = Number(await wallet.roleOf(o));
+  await showNetwork();
+
+  $("balNative").textContent = Number(ethers.formatEther(await provider.getBalance(addr))).toLocaleString(undefined, { maximumFractionDigits: 4 });
+  $("policy").textContent = `${ethers.formatEther(limit)} TCRO`;
+  try {
+    const slot = await provider.getStorage(addr, "0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc");
+    const impl = ethers.getAddress("0x" + slot.slice(-40));
+    $("logicInfo").innerHTML = `Logic v${await wallet.version()} · UUPS proxy → implementation ${explorer("address", impl)} · upgrades only via approved proposal`;
+  } catch { $("logicInfo").textContent = ""; }
+
+  const tAddr = $("tokenAddr").value.trim();
+  if (ethers.isAddress(tAddr)) {
+    try {
+      const t = new ethers.Contract(tAddr, ERC20, provider);
+      const [sym, dec, bal] = await Promise.all([t.symbol(), t.decimals(), t.balanceOf(addr)]);
+      tokenMeta = { address: ethers.getAddress(tAddr), sym, dec };
+      $("balToken").textContent = Number(ethers.formatUnits(bal, dec)).toLocaleString();
+      $("tokenSym").textContent = `${sym} balance`;
+    } catch { $("balToken").textContent = "?"; }
+  }
+
+  $("submitHint").textContent = owners.some((o) => roles[o] === 3)
+    ? "With the compliance service on: attach documents, wait for the screening result, then sign (Confirm) — signing before the check is refused."
+    : "Your own signature is counted automatically when you submit.";
+  $("owners").innerHTML = owners.map((o, i) =>
+    `<li><span class="tag ${roles[o] === 2 ? "warn" : roles[o] === 3 ? "ok" : ""}">${ROLE[roles[o]]}</span><span class="mono">${o}</span>${o === me ? '<span class="tag ok">you</span>' : ""}</li>`).join("");
+
+  const n = Number(await wallet.getTransactionCount());
+  const rows = [];
+  for (let i = n - 1; i >= 0; i--) {
+    const t = await wallet.getTransaction(i);
+    const who = (await wallet.getConfirmations(i)).map(ethers.getAddress);
+    const [st, ck, docs] = await Promise.all([wallet.getApprovalStatus(i), wallet.getComplianceCheck(i), wallet.getDocuments(i)]);
+    txCache[i] = { t, who, st, ck, docs };
+    rows.push(renderTx(i, t, who, st, ck, docs));
+  }
+  $("txs").innerHTML = rows.join("") || '<tr><td colspan="5" class="muted">No proposals yet.</td></tr>';
+}
+
+function describe(t) {
+  const to = ethers.getAddress(t.to);
+  if (t.data === "0x") return `Pay <b>${ethers.formatEther(t.value)} TCRO</b> to <span class="mono">${explorer("address", to)}</span>`;
+  if (to === ethers.getAddress(wallet.target)) {
+    try {
+      const p = iface.parseTransaction({ data: t.data });
+      if (p.name === "addOwner") return `Add <b>${ROLE[Number(p.args[1])] || "?"}</b> <span class="mono">${explorer("address", p.args[0])}</span>`;
+      if (p.name === "removeOwner") return `Remove member <span class="mono">${explorer("address", p.args[0])}</span>`;
+      if (p.name === "upgradeToAndCall") return `<b>Upgrade contract logic</b> to <span class="mono">${explorer("address", p.args[0])}</span>`;
+      if (p.name === "releaseFiatPayment") return `Release <b>bank payment</b> <div class="muted mono">payment-order sha256 ${short(p.args[0])}</div>`;
+      if (p.name === "setLargePaymentLimit") return `Set large-payment limit to <b>${ethers.formatEther(p.args[0])} TCRO</b>`;
+    } catch {}
+  }
+  try {
+    const p = erc20If.parseTransaction({ data: t.data });
+    if (p.name === "transfer") {
+      const known = tokenMeta.address === to;
+      const amt = known ? ethers.formatUnits(p.args[1], tokenMeta.dec) + " " + tokenMeta.sym : p.args[1] + " units of " + short(to);
+      return `Pay <b>${amt}</b> to <span class="mono">${explorer("address", p.args[0])}</span>`;
+    }
+  } catch {}
+  return `Call <span class="mono">${explorer("address", to)}</span> data <span class="mono">${t.data.slice(0, 10)}…</span>${t.value > 0n ? ` + ${ethers.formatEther(t.value)} TCRO` : ""}`;
+}
+
+function renderTx(i, t, who, st, ck, docs) {
+  const count = Number(st.total);
+  const missing = [];
+  const hasService = owners.some((o) => roles[o] === 3);
+  if (!st.complianceOk) missing.push(Number(ck.status) === 2 ? "— blocked by compliance" : "compliance check");
+  if (st.managerRequired && st.managers === 0n) missing.push("manager's signature");
+  if (st.employees === 0n) missing.push("an employee's signature");
+  const extra = Math.max(0, 2 - count - missing.length);
+  if (extra) missing.unshift(extra === 1 ? "1 more signature" : `${extra} more signatures`);
+  const iConfirmed = me && who.includes(me);
+  const isOwner = me && owners.includes(me);
+  const status = t.executed ? '<span class="tag ok">executed</span>'
+    : st.ready ? '<span class="tag">ready to execute</span>'
+    : Number(ck.status) === 2 ? '<span class="tag bad">blocked: compliance FAIL</span>'
+    : `<span class="tag warn">needs ${missing.join(" + ")}</span>`;
+  const ckTag = !hasService && Number(ck.status) === 0 ? ""
+    : `<span class="tag ${["warn", "ok", "bad"][Number(ck.status)]}">screening ${CHECK[Number(ck.status)]}</span>`;
+  const docsHtml = docs.map((d) => `<div class="muted mono">📎 ${d.docType} ${short(d.sha256Hash)}</div>`).join("");
+  const kind = st.managerRequired ? '<span class="tag warn">manager required</span>' : '<span class="tag">routine</span>';
+  const actions = t.executed || !isOwner ? "" : `<div class="actions">
+      ${iConfirmed ? `<button class="danger" onclick="act('revokeConfirmation', ${i})">Revoke</button>`
+                   : `<button class="ghost" onclick="act('confirmTransaction', ${i})" ${st.complianceOk ? "" : "disabled"}>Confirm</button>`}
+      <button class="ghost" onclick="attachDoc(${i})">Attach doc</button>
+      <button onclick="act('executeTransaction', ${i})" ${st.ready ? "" : "disabled"}>Execute</button></div>`;
+  return `<tr>
+    <td>${i}</td>
+    <td>${describe(t)}<div class="muted">prepared by ${short(t.proposer)} · ${kind} ${ckTag}</div>${docsHtml}</td>
+    <td>${count} / 2<div class="bar"><i style="width:${Math.min(100, (count / 2) * 100)}%"></i></div>
+        <div class="muted mono">${who.map((a) => `${short(a)} (${ROLE[roles[a]] || "?"})`).join("<br>")}</div></td>
+    <td>${status}</td>
+    <td>${actions}<div class="actions" style="margin-top:6px"><button class="ghost" onclick="showTrail(${i})">Audit trail</button></div></td></tr>`;
+}
+
+// ---------- writing
+async function send(label, fn) {
+  if (!signer) { log("Connect MetaMask first.", "err"); return; }
+  try {
+    const tx = await fn();
+    log(`${label}: sent ${explorer("tx", tx.hash)} …`);
+    const r = await tx.wait();
+    log(`${label}: confirmed in block ${r.blockNumber} ${explorer("tx", tx.hash)}`);
+    await refresh();
+  } catch (e) { log(`${label} failed: ${decodeError(e)}`, "err"); }
+}
+window.act = (method, id) => {
+  const names = { confirmTransaction: "Confirm", revokeConfirmation: "Revoke", executeTransaction: "Execute" };
+  send(`${names[method]} #${id}`, () => wallet[method](id));
+};
+
+const FIELDS = {
+  native: `<label>Recipient</label><input id="f_to" class="mono" placeholder="0x…">
+           <label>Amount (TCRO)</label><input id="f_amount" type="number" min="0" step="any" placeholder="1.5">`,
+  erc20: `<label>Token contract</label><input id="f_token" class="mono" placeholder="0x…">
+          <label>Recipient</label><input id="f_to" class="mono" placeholder="0x…">
+          <label>Amount (tokens)</label><input id="f_amount" type="number" min="0" step="any" placeholder="500">`,
+  addOwner: `<label>New member address</label><input id="f_to" class="mono" placeholder="0x…">
+             <label>Role</label><select id="f_role"><option value="1">Employee</option><option value="2">Manager</option></select>`,
+  removeOwner: `<label>Member to remove</label><input id="f_to" class="mono" placeholder="0x…">`,
+  fiat: `<label>Payment order file (PDF) — only its SHA-256 goes on-chain; no amount, IBAN or number</label><input id="f_file" type="file">`,
+  upgrade: `<label>New implementation address (deployed MultiSigWalletV2)</label><input id="f_to" class="mono" placeholder="0x…">`,
+  setLargePaymentLimit: `<label>New limit (TCRO) — payments above it need the manager</label><input id="f_amount" type="number" min="0" step="any">`,
+  custom: `<label>Target contract</label><input id="f_to" class="mono" placeholder="0x…">
+           <label>Value (TCRO)</label><input id="f_amount" type="number" min="0" step="any" value="0">
+           <label>Calldata (hex)</label><textarea id="f_data" placeholder="0x…"></textarea>`,
+};
+function renderFields() {
+  $("fields").innerHTML = FIELDS[$("kind").value];
+  if ($("kind").value === "erc20" && $("f_token")) $("f_token").value = $("tokenAddr").value;
+}
+async function submitProposal() {
+  if (!wallet) { log("Load a wallet first.", "err"); return; }
+  const k = $("kind").value, v = (id) => ($(id)?.value || "").trim();
+  let to, value = 0n, data = "0x", label;
+  try {
+    const self = wallet.target;
+    if (k === "native") { to = ethers.getAddress(v("f_to")); value = ethers.parseEther(v("f_amount")); label = `Pay ${v("f_amount")} TCRO`; }
+    if (k === "erc20") {
+      to = ethers.getAddress(v("f_token"));
+      const dec = await new ethers.Contract(to, ERC20, provider).decimals();
+      data = erc20If.encodeFunctionData("transfer", [ethers.getAddress(v("f_to")), ethers.parseUnits(v("f_amount"), dec)]);
+      label = `Pay ${v("f_amount")} tokens`;
+    }
+    if (k === "addOwner") { to = self; data = iface.encodeFunctionData(k, [ethers.getAddress(v("f_to")), Number(v("f_role"))]); label = "Add member"; }
+    if (k === "removeOwner") { to = self; data = iface.encodeFunctionData(k, [ethers.getAddress(v("f_to"))]); label = "Remove member"; }
+    if (k === "fiat") {
+      const f = $("f_file").files[0]; if (!f) throw new Error("choose the payment order PDF");
+      to = self; data = iface.encodeFunctionData("releaseFiatPayment", [await sha256Of(f)]); label = "Bank payment";
+    }
+    if (k === "upgrade") { to = self; data = iface.encodeFunctionData("upgradeToAndCall", [ethers.getAddress(v("f_to")), "0x"]); label = "Upgrade logic"; }
+    if (k === "setLargePaymentLimit") { to = self; data = iface.encodeFunctionData(k, [ethers.parseEther(v("f_amount"))]); label = "Change limit"; }
+    if (k === "custom") { to = ethers.getAddress(v("f_to")); value = ethers.parseEther(v("f_amount") || "0"); data = v("f_data") || "0x"; label = "Custom call"; }
+  } catch (e) { log("Check the form: " + (e.shortMessage || e.message), "err"); return; }
+  await send(`Submit "${label}"`, () => wallet.submitTransaction(to, value, data));
+}
+
+// ---------- audit tools
+async function sha256Of(file) {
+  const buf = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+  return "0x" + [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+let attachTarget = null;
+window.attachDoc = (i) => { attachTarget = i; $("attachFile").value = ""; $("attachFile").click(); };
+$("attachFile").onchange = async () => {
+  const f = $("attachFile").files[0]; if (!f || attachTarget === null) return;
+  const hash = await sha256Of(f);
+  const type = prompt(`Document type for "${f.name}" (e.g. invoice, contract, payment-order)`, "invoice");
+  if (!type) return;
+  await send(`Attach ${type} to #${attachTarget} (sha256 ${short(hash)})`, () => wallet.attachDocument(attachTarget, hash, type));
+};
+$("verifyFile").onchange = async () => {
+  const f = $("verifyFile").files[0]; if (!f) return;
+  const hash = await sha256Of(f);
+  const hits = [];
+  txCache.forEach((c, i) => {
+    if (!c) return;
+    c.docs.forEach((d) => { if (d.sha256Hash === hash) hits.push(`proposal #${i}: <b>${d.docType}</b> attached by ${short(d.addedBy)} at ${new Date(Number(d.addedAt) * 1000).toLocaleString()}`); });
+    if (c.ck.reportHash === hash) hits.push(`proposal #${i}: <b>compliance report</b> (${CHECK[Number(c.ck.status)]}) recorded by ${short(c.ck.checkedBy)} at ${new Date(Number(c.ck.checkedAt) * 1000).toLocaleString()}`);
+    try {
+      const p = iface.parseTransaction({ data: c.t.data });
+      if (p?.name === "releaseFiatPayment" && p.args[0] === hash) hits.push(`proposal #${i}: <b>bank payment order</b> (${c.t.executed ? "released" : "not released yet"})`);
+    } catch {}
+  });
+  $("verifyResult").innerHTML = `<div class="mono">${f.name} — sha256 ${hash}</div>` + (hits.length
+    ? `<div class="tag ok" style="margin:6px 0">MATCH — this exact file is registered on-chain</div><div>${hits.join("<br>")}</div>`
+    : `<div class="tag bad" style="margin:6px 0">NO MATCH — the file was changed or never registered</div>`);
+};
+
+async function logsFor(filter) {
+  const latest = await provider.getBlockNumber();
+  const start = Number(cfg.fromBlock ?? Math.max(0, latest - 50000));
+  const out = [];
+  for (let from = start; from <= latest; from += 2000) {
+    out.push(...await wallet.queryFilter(filter, from, Math.min(latest, from + 1999)));
+  }
+  return out;
+}
+window.showTrail = async (i) => {
+  $("trailFor").textContent = `— proposal #${i}`;
+  $("trail").innerHTML = '<tr><td colspan="4" class="muted">Reading events from the blockchain…</td></tr>';
+  document.getElementById("audit").scrollIntoView({ behavior: "smooth" });
+  try {
+    const f = wallet.filters;
+    const groups = await Promise.all([
+      logsFor(f.SubmitTransaction(null, i)), logsFor(f.DocumentAttached(i)), logsFor(f.ComplianceChecked(i)),
+      logsFor(f.ConfirmTransaction(null, i)), logsFor(f.RevokeConfirmation(null, i)), logsFor(f.ExecuteTransaction(null, i)),
+    ]);
+    const evs = groups.flat().sort((a, b) => a.blockNumber - b.blockNumber || a.index - b.index);
+    const times = {};
+    for (const e of evs) times[e.blockNumber] ??= (await provider.getBlock(e.blockNumber)).timestamp;
+    const label = (e) => {
+      const a = e.args;
+      switch (e.eventName ?? e.fragment?.name) {
+        case "SubmitTransaction": return ["Prepared", a.owner];
+        case "DocumentAttached": return [`Document attached: ${a.docType} <span class="mono">${short(a.sha256Hash)}</span>`, a.addedBy];
+        case "ComplianceChecked": return [`Compliance check: <b>${CHECK[Number(a.status)]}</b>, report <span class="mono">${short(a.reportHash)}</span>`, a.checkedBy];
+        case "ConfirmTransaction": return ["Signed", a.owner];
+        case "RevokeConfirmation": return ["Signature withdrawn", a.owner];
+        case "ExecuteTransaction": return ["<b>Executed</b>", a.owner];
+      }
+    };
+    $("trail").innerHTML = evs.map((e) => {
+      const [step, by] = label(e);
+      const role = ROLE[roles[ethers.getAddress(by)]] || "former member";
+      return `<tr><td>${new Date(times[e.blockNumber] * 1000).toLocaleString()}<div class="muted">block ${e.blockNumber}</div></td>
+        <td>${step}</td><td class="mono">${short(by)} <span class="muted">(${role})</span></td><td class="mono">${explorer("tx", e.transactionHash)}</td></tr>`;
+    }).join("") || '<tr><td colspan="4" class="muted">No events found.</td></tr>';
+  } catch (e) { $("trail").innerHTML = `<tr><td colspan="4" class="err">${decodeError(e)}</td></tr>`; }
+};
+
+// ---------- proof of control (off-chain signed statements)
+function statementText() {
+  const name = $("pcName").value.trim(), job = $("pcJob").value.trim(), ch = $("pcChallenge").value.trim();
+  if (!name || !job) throw new Error("enter your name and position");
+  return [
+    "Ownership statement",
+    `I, ${name}, ${job}, confirm that I personally control the address ${me}`,
+    `and use it to sign payments in the company treasury ${wallet?.target ?? "(not loaded)"} on chain ${chainId}.`,
+    "Nobody else has access to this key.",
+    ch ? `Auditor challenge: ${ch}` : null,
+    `Date: ${new Date().toISOString()}`,
+  ].filter(Boolean).join("\n");
+}
+$("pcNewChallenge").onclick = () => {
+  const code = "AUDIT-" + [...crypto.getRandomValues(new Uint8Array(4))].map((b) => b.toString(16).padStart(2, "0")).join("").toUpperCase();
+  $("pcChallenge").value = code;
+  $("pcResult").innerHTML = `<div>New challenge <b class="mono">${code}</b> — the member must sign it now, in front of you.</div>`;
+};
+$("pcSign").onclick = async () => {
+  if (!signer) { log("Connect MetaMask first.", "err"); return; }
+  try {
+    const message = statementText();
+    const signature = await signer.signMessage(message);
+    const json = JSON.stringify({ address: me, message, signature }, null, 2);
+    const blob = new Blob([json + "\n"], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const file = `ownership-${me.slice(2, 8)}.json`;
+    $("pcInput").value = json;
+    $("pcResult").innerHTML = `<div class="tag ok">Signed</div> <a href="${url}" download="${file}">Download ${file}</a>
+      <span class="muted">— give it to HR; its hash can be attached to the “add member” proposal (Attach doc).</span>`;
+    log(`Ownership statement signed by ${short(me)}`);
+  } catch (e) { log("Signing failed: " + decodeError(e), "err"); }
+};
+$("pcFile").onchange = async () => { const f = $("pcFile").files[0]; if (f) $("pcInput").value = await f.text(); };
+$("pcVerify").onclick = async () => {
+  try {
+    const { message, signature } = JSON.parse($("pcInput").value);
+    const signerAddr = ethers.verifyMessage(message, signature);
+    const claimed = (message.match(/0x[0-9a-fA-F]{40}/) || [])[0];
+    const matches = claimed && ethers.getAddress(claimed) === signerAddr;
+    if (wallet && owners.length === 0) await refresh();
+    const role = roles[signerAddr];
+    const ch = (message.match(/Auditor challenge: (\S+)/) || [])[1];
+    const chOk = ch && ch === $("pcChallenge").value.trim();
+    $("pcResult").innerHTML = `
+      <div><span class="tag ${matches ? "ok" : "bad"}">${matches ? "VALID signature" : "MISMATCH"}</span>
+        signed by <span class="mono">${signerAddr}</span>${matches ? " — the same address as stated in the text" : " — but the text names " + claimed}</div>
+      ${!matches ? '<div style="margin-top:6px" class="err">The text was changed after signing, or signed by someone else — reject this statement.</div>' : `
+      <div style="margin-top:6px">${role ? `Current member of this treasury, role <b>${ROLE[role]}</b>.` : `<span class="tag warn">not a member of this treasury</span>`}</div>
+      ${ch ? `<div style="margin-top:6px">Challenge ${ch}: ${chOk ? '<span class="tag ok">matches the one you issued</span>' : '<span class="tag warn">not the current challenge (an old statement)</span>'}</div>` : ""}`}
+      <pre class="mono" style="white-space:pre-wrap;background:#f8fafc;padding:8px;border-radius:6px;margin-top:8px">${message.replace(/</g, "&lt;")}</pre>`;
+  } catch (e) {
+    $("pcResult").innerHTML = `<span class="tag bad">Cannot verify</span> ${e.shortMessage || e.message}`;
+  }
+};
+
+// ---------- init
+$("walletAddr").value = params.get("wallet") || cfg.wallet || localStorage.getItem("msw.wallet") || "";
+$("tokenAddr").value = params.get("token") || cfg.token || localStorage.getItem("msw.token") || "";
+$("connectBtn").onclick = async () => {
+  // Always open MetaMask's account picker, so another member (e.g. the manager) can be connected and selected.
+  try { await window.ethereum?.request({ method: "wallet_requestPermissions", params: [{ eth_accounts: {} }] }); }
+  catch (e) { if (e?.code === 4001) return; }
+  connect();
+};
+$("loadBtn").onclick = () => refresh().catch((e) => log(decodeError(e), "err"));
+$("submitBtn").onclick = submitProposal;
+$("kind").onchange = renderFields;
+renderFields();
+if (window.ethereum) {
+  window.ethereum.on?.("accountsChanged", () => connect());
+  window.ethereum.on?.("chainChanged", () => location.reload());
+}
+refresh()
+  .then(() => { if (params.get("audit") !== null) return showTrail(Number(params.get("audit"))); }) // deep link: ?audit=<id>
+  .catch((e) => log(decodeError(e), "err"));
+</script>
+</body>
+</html>
