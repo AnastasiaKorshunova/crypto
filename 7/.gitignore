@@ -1,0 +1,15 @@
+node_modules/
+artifacts/
+cache/
+types/
+coverage/
+.env
+.DS_Store
+deployments/localhost.json
+allure-results/
+.compliance-service.json
+.idea/
+*.backup.docx
+# raw macOS screenshots — only the named ones (01_…, 02_…) go to the repo
+Screens/Снимок*
+Screens/Screenshot*

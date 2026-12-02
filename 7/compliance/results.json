@@ -1,0 +1,35 @@
+{
+  "provider": "External screening service (demo)",
+  "results": [
+    {
+      "invoice": "documents/invoice-INV-1001.pdf",
+      "report": "compliance/reports/screening-INV-1001.pdf",
+      "result": "PASS"
+    },
+    {
+      "invoice": "documents/invoice-INV-1002.pdf",
+      "report": "compliance/reports/screening-INV-1002.pdf",
+      "result": "PASS"
+    },
+    {
+      "invoice": "documents/invoice-INV-1003.pdf",
+      "report": "compliance/reports/screening-INV-1003.pdf",
+      "result": "PASS"
+    },
+    {
+      "invoice": "documents/invoice-INV-1004.pdf",
+      "report": "compliance/reports/screening-INV-1004.pdf",
+      "result": "PASS"
+    },
+    {
+      "invoice": "documents/invoice-INV-1005.pdf",
+      "report": "compliance/reports/screening-INV-1005.pdf",
+      "result": "PASS"
+    },
+    {
+      "invoice": "documents/invoice-X-666.pdf",
+      "report": "compliance/reports/screening-X-666.pdf",
+      "result": "FAIL"
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "network": "cronosTestnet",
+  "deployer": "0x71f39e36951d4E28531E5b218c8ebf20Bd8B2801",
+  "wallet": "0x5A1847A4185E7d854086BD933f37c6B62a8E93A3",
+  "implementation": "0xD0fEe1710C19590A732f2c96D6D7a2a788a6C175",
+  "token": "0xaFF406f2ad0D014ff60981A5bA79F09Bb752513b",
+  "tokenSymbol": "MTK",
+  "employees": [
+    "0xB90919949f72DE7F620BEea839D3E65ddD356e1A",
+    "0x6B35c7692A78f22059fe3d71d92f964D3C2296a4"
+  ],
+  "managers": [
+    "0x71f39e36951d4E28531E5b218c8ebf20Bd8B2801"
+  ],
+  "compliance": [
+    "0x6Ba83a6Bfd509Cf1c6cE0f105319036344eB60d8"
+  ],
+  "largePaymentLimit": "2",
+  "txs": {
+    "deployImplementation": "0x157c0cb48c0b1c883417b57f2cf7c6c5c324731e4df1d16ce5386e3aaddc411c",
+    "deployProxy": "0x0dc9b7b42f634019e321c01d1d4d359d3b69e8e69b4d6a9cc87f33cf0873337c",
+    "fundTreasuryToken": "0x977897e4e77889bb3c513c81377c8a2fdd2b112ba5ca01e4d55611facdf56f5f",
+    "depositToWallet": "0xceca23c989b374d044160e8e325da6a97f139c650bde6a26c8bca5ee5ea58407",
+    "gasForComplianceService": "0x10b491a65debb2b7dced845ab61f268d7f9d4f2b2e53f5753ab34fb8ce850f0c",
+    "gasFor_0xB90919949f72DE7F620BEea839D3E65ddD356e1A": "0xda7f4c4c7a7fef3aaae541e7ee02f07cda1bc4df1dfe95e0d98d488a04980171",
+    "gasFor_0x6B35c7692A78f22059fe3d71d92f964D3C2296a4": "0x3279944371a29750d53497b99592f7208c35d959938b8979ba30f047d3553f6c",
+    "check_0_PASS": "0xb05be96db02eae59276e1a00d24866464290cd7188dc40afb743ff389bdba10d",
+    "check_1_PASS": "0xfd035dc23ce02440576aaeab0882afaa5e783d6b8a80b8a88f29433213cac9f5",
+    "check_2_PASS": "0xfcf2f00acd344ec1c627b41be5b4ab48ccba6e249862dd731d83dbaae5092148",
+    "check_3_FAIL": "0x0487ecea8b604078a9ab63ca08bfde32624b1c4d93a22ae4083daedd9eedab2f",
+    "managerSign_1": "0x421bc21462da3402f26a435c5c1abbbe5393a1e52e89ab528d150f5de2eeb6eb"
+  }
+}
